@@ -1,0 +1,16 @@
+{
+  "features": [
+    "RM",
+    "LSTAT",
+    "PTRATIO",
+    "TAX"
+  ],
+  "target": "MEDV",
+  "test_size": 0.3,
+  "random_state": 42,
+  "r2": 0.653086,
+  "mae": 3.574513,
+  "rmse": 5.084251,
+  "train_rows": 354,
+  "test_rows": 152
+}

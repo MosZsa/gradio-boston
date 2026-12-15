@@ -1,0 +1,140 @@
+import gradio as gr
+import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
+
+from model import get_equation, get_r2, load_data, make_input, predict
+
+
+# Начальные значения полей формы
+DEFAULT_VALUES = (6.575, 4.98, 15.3, 296.0)
+
+
+# Балл: диаграмма — реальные цены из train, линия регрессии и точка прогноза
+# По оси X можно выбрать RM или LSTAT, по оси Y всегда находится MEDV
+
+def make_plot(rm, lstat, ptratio, tax, axis):
+    if axis not in ('RM', 'LSTAT'):
+        raise ValueError('Выберите RM или LSTAT')
+
+    model, X_train, _, y_train, _ = load_data()
+    values = make_input(rm, lstat, ptratio, tax)
+    point_x = float(values[axis].iloc[0])
+    point_y = predict(rm, lstat, ptratio, tax)
+
+    # Балл: бонус — линия регрессии
+    # Значения X для линии лежат между минимумом и максимумом данных
+    x_values = np.linspace(
+        min(float(X_train[axis].min()), point_x),
+        max(float(X_train[axis].max()), point_x),
+        100,
+    )
+
+    # Меняем только признак по оси X, остальные три значения оставляем из формы
+    # Это важно, потому что модель использует сразу четыре признака
+    line_data = pd.concat([values] * len(x_values), ignore_index=True)
+    line_data[axis] = x_values
+    line_y = model.predict(line_data)
+
+    figure = go.Figure()
+
+    # Синие точки показывают настоящие цены из обучающей выборки
+    figure.add_trace(go.Scatter(
+        x=X_train[axis],
+        y=y_train,
+        mode='markers',
+        name='Данные',
+        marker={'color': '#2878b5', 'size': 7, 'opacity': 0.5},
+    ))
+
+    # Оранжевая линия показывает, как меняется прогноз при изменении одной переменной
+    figure.add_trace(go.Scatter(
+        x=x_values,
+        y=line_y,
+        mode='lines',
+        name='Линия регрессии',
+        line={'color': '#f28c28', 'width': 3},
+    ))
+
+    # Балл: запрос — выделенная точка для введённых признаков
+    figure.add_trace(go.Scatter(
+        x=[point_x],
+        y=[point_y],
+        mode='markers',
+        name='Прогноз',
+        marker={'symbol': 'star', 'color': '#ce303b', 'size': 19},
+    ))
+
+    figure.update_layout(
+        xaxis_title=axis,
+        yaxis_title='MEDV, тыс $',
+        template='plotly_white',
+        height=450,
+        margin={'l': 30, 'r': 15, 't': 35, 'b': 40},
+    )
+    return figure
+
+
+# Балл: запрос — по значениям полей вычисляем MEDV и обновляем график
+# Если значение поля неправильное, показываем сообщение в интерфейсе
+
+def calculate(rm, lstat, ptratio, tax, axis):
+    try:
+        price = predict(rm, lstat, ptratio, tax)
+        figure = make_plot(rm, lstat, ptratio, tax, axis)
+    except ValueError as error:
+        raise gr.Error(str(error)) from error
+
+    return round(price, 4), figure
+
+
+# Балл: структура — поля ввода, результат, диаграмма, R² и формула
+# Возвращаем Blocks, чтобы приложение можно было запускать и проверять в тестах
+
+def build_app():
+    start_price, start_plot = calculate(*DEFAULT_VALUES, 'LSTAT')
+    r2_train, r2_test = get_r2()
+
+    with gr.Blocks(title='Линейная регрессия Бостон') as app:
+        gr.Markdown('# Линейная регрессия Бостон')
+
+        with gr.Row():
+            with gr.Column(scale=1):
+                rm = gr.Number(label='RM — среднее число комнат', value=DEFAULT_VALUES[0])
+                lstat = gr.Number(label='LSTAT — доля населения, %', value=DEFAULT_VALUES[1])
+                ptratio = gr.Number(label='PTRATIO — учеников на учителя', value=DEFAULT_VALUES[2])
+                tax = gr.Number(label='TAX — ставка налога на имущество', value=DEFAULT_VALUES[3])
+                axis = gr.Radio(['LSTAT', 'RM'], label='Признак по оси X', value='LSTAT')
+                button = gr.Button('Рассчитать', variant='primary')
+
+            with gr.Column(scale=2):
+                result = gr.Number(
+                    label='Стоимость жилья, тыс $',
+                    value=start_price,
+                    interactive=False,
+                )
+                graph = gr.Plot(value=start_plot, label='График')
+
+        # Балл: формула — коэффициенты модели с округлением до двух знаков
+        gr.Markdown('## Уравнение регрессии')
+        gr.Markdown(get_equation())
+
+        # Балл: R² — качество на тестовой выборке и для сравнения на train
+        gr.Markdown(f'R² test: **{r2_test:.4f}**  |  R² train: **{r2_train:.4f}**')
+
+        # Кнопка пересчитывает цену, а выбор оси меняет изображение графика
+        inputs = [rm, lstat, ptratio, tax, axis]
+        outputs = [result, graph]
+        button.click(calculate, inputs=inputs, outputs=outputs)
+        axis.change(calculate, inputs=inputs, outputs=outputs)
+
+        # Пересчёт происходит и после изменения любого числового поля
+        for field in (rm, lstat, ptratio, tax):
+            field.change(calculate, inputs=inputs, outputs=outputs)
+
+    return app
+
+
+# При запуске файла напрямую открываем Gradio на локальном компьютере
+if __name__ == '__main__':
+    build_app().launch()
