@@ -52,7 +52,6 @@ def make_plot(rm, lstat, ptratio, tax, axis):
     # берём весь допустимый диапазон поля из правил проверки в make_input
     x_min, x_max = (1, 15) if axis == 'RM' else (0, 100)
     x_values = np.linspace(x_min, x_max, 100)
-    x_values = np.linspace(x_min, x_max, 100)
 
 
     line_data = pd.concat([start_values] * len(x_values), ignore_index=True)
@@ -154,7 +153,8 @@ def calculate(rm, lstat, ptratio, tax, axis):
 # Возвращаем Blocks, чтобы приложение можно было запускать и проверять в тестах
 
 def build_app():
- """Создаёт форму Gradio с начальными значениями и осью LSTAT
+     """Создаёт форму Gradio с начальными значениями и осью LSTAT
+ 
 
     При изменении поля, переключении оси или нажатии кнопки
     функция calculate обновляет цену и график
