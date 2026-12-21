@@ -154,8 +154,7 @@ def calculate(rm, lstat, ptratio, tax, axis):
 
 def build_app():
      """Создаёт форму Gradio с начальными значениями и осью LSTAT
- 
-
+    
     При изменении поля, переключении оси или нажатии кнопки
     функция calculate обновляет цену и график
 
