@@ -14,6 +14,25 @@ DEFAULT_VALUES = (6.575, 4.98, 15.3, 296.0)
 # По оси X можно выбрать RM или LSTAT, по оси Y всегда находится MEDV
 
 def make_plot(rm, lstat, ptratio, tax, axis):
+    """Прогноз стоимости жилья в Бостоне и график линейной регрессии"""
+
+        """Строит график цен и отмечает звёздочкой значение на прямой
+
+    Параметры:
+        rm — среднее число комнат
+        lstat — доля населения с низким социально-экономическим статусом, %
+        ptratio — число учеников на одного учителя
+        tax — налог на имущество на каждые 10 000 долларов стоимости
+        axis — признак по оси X, RM или LSTAT
+
+    Возвращает:
+        go.Figure — график с ценами из обучающей выборки и прямой регрессии
+        При наведении на звёздочку виден и прогноз по всем четырём полям
+
+    Исключения:
+        ValueError — если выбрана неизвестная ось или неверно заполнено поле
+    """
+
     if axis not in ('RM', 'LSTAT'):
         raise ValueError('Выберите RM или LSTAT')
 
@@ -22,26 +41,35 @@ def make_plot(rm, lstat, ptratio, tax, axis):
     point_x = float(values[axis].iloc[0])
     full_price = predict(rm, lstat, ptratio, tax)
     
-    # Исправление: раньше линия строилась по текущим значениям формы
+    # исправление: раньше при изменении TAX прямая смещалась вместе со звёздочкой
     # line_data = pd.concat([values] * len(x_values), ignore_index=True)
-    # Для неподвижной линии остальные признаки берём из начальных значений
+    # теперь для прямой берём начальные значения остальных трёх признаков
     start_values = make_input(*DEFAULT_VALUES)
-    # x_min, x_max = (1, 15) if axis == 'RM' else (0, 100)
-    # Линия идёт по данным и продлевается до точки за их пределами.
-    x_min = min(float(X_train[axis].min()), point_x)
-    x_max = max(float(X_train[axis].max()), point_x)
+    # исправление: раньше при RM = 10 прямая удлинялась и менялся масштаб
+    # x_min = min(float(X_train[axis].min()), point_x)
+    # x_max = max(float(X_train[axis].max()), point_x)
+
+    # берём весь допустимый диапазон поля из правил проверки в make_input
+    x_min, x_max = (1, 15) if axis == 'RM' else (0, 100)
     x_values = np.linspace(x_min, x_max, 100)
+    x_values = np.linspace(x_min, x_max, 100)
+
+
     line_data = pd.concat([start_values] * len(x_values), ignore_index=True)
     line_data[axis] = x_values
     line_y = model.predict(line_data)
     
     # Исправление: раньше высота звёздочки была полным прогнозом
     # point_y = predict(rm, lstat, ptratio, tax)
-    # На фиксированной прямой y = k * (x - x0) + y0
-    # При фиксированных остальных признаках линейная модель даёт прямую
+
+    # x0 и y0 — координаты звёздочки при открытии формы
     x0 = float(start_values[axis].iloc[0])
     y0 = float(model.predict(start_values)[0])
+
+    # k показывает, на сколько меняется цена при увеличении признака на единицу
     k = float(model.coef_[start_values.columns.get_loc(axis)])
+
+    # от начальной цены отсчитываем изменение вдоль прямой
     point_y = k * (point_x - x0) + y0
     
     # Границы включают данные и линию вместе с точкой.
@@ -100,6 +128,19 @@ def make_plot(rm, lstat, ptratio, tax, axis):
 # Если значение поля неправильное, показываем сообщение в интерфейсе
 
 def calculate(rm, lstat, ptratio, tax, axis):
+      """Пересчитывает стоимость жилья и обновляет график
+
+    Параметры:
+        rm, lstat, ptratio, tax — значения четырёх полей формы
+        axis — признак по оси X, на полный прогноз выбор оси не влияет
+
+    Возвращает:
+        tuple — прогноз в тысячах долларов с округлением до четырёх знаков
+        и график Plotly для выбранной оси
+
+    Исключения:
+        gr.Error — показывает в форме сообщение о неверном вводе или выборе оси
+    """
     try:
         price = predict(rm, lstat, ptratio, tax)
         figure = make_plot(rm, lstat, ptratio, tax, axis)
@@ -113,6 +154,14 @@ def calculate(rm, lstat, ptratio, tax, axis):
 # Возвращаем Blocks, чтобы приложение можно было запускать и проверять в тестах
 
 def build_app():
+ """Создаёт форму Gradio с начальными значениями и осью LSTAT
+
+    При изменении поля, переключении оси или нажатии кнопки
+    функция calculate обновляет цену и график
+
+    Возвращает:
+        gr.Blocks — приложение с формой, графиком, уравнением и значениями R²
+    """
     start_price, start_plot = calculate(*DEFAULT_VALUES, 'LSTAT')
     r2_train, r2_test = get_r2()
 
