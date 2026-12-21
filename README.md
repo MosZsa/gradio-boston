@@ -43,3 +43,22 @@ py -m venv .venv
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
 ```
+
+## Docker
+
+Для запуска нужен установленный и запущенный Docker.
+
+В папке проекта соберите образ и запустите контейнер:
+
+```powershell
+docker build -t gradio-boston .
+docker run --rm -p 7860:7860 gradio-boston
+```
+
+Откройте http://localhost:7860. Для остановки нажмите Ctrl+C в терминале.
+
+![Работающий контейнер в Docker Desktop](docker_desktop.png)
+
+## график
+
+Линия показывает прогноз при изменении выбранного признака, когда остальные признаки оставлены на значениях по умолчанию. Звезда показывает точку на этой линии.

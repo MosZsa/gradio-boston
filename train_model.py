@@ -16,17 +16,16 @@ FEATURES = ['RM', 'LSTAT', 'PTRATIO', 'TAX']
 # Для повторяемости результатов используем test_size=0.3 и random_state=42
 
 def train_model():
-    data = pd.read_csv(BASE_DIR / 'data' / 'boston_plot_data.csv')
+    data = pd.read_csv(BASE_DIR / 'data' / 'boston_plot_data.csv')  # Читает CSV в таблицу data
 
-    # X содержит признаки, y содержит стоимость жилья MEDV
-    X = data[FEATURES]
-    y = data['MEDV']
-    X_train, X_test, y_train, y_test = train_test_split(
+    X = data[FEATURES]  # Выбирает четыре признака
+    y = data['MEDV']  # Берёт известную медианную стоимость
+    X_train, X_test, y_train, y_test = train_test_split(  # Делит данные на обучение и тест
         X, y, test_size=0.3, random_state=42
     )
 
     # fit вычисляет коэффициенты линейной регрессии по обучающим данным
-    model = LinearRegression()
+    model = LinearRegression()  # Создаёт модель линейной регрессии
     model.fit(X_train, y_train)
 
     # На тестовой части считаем ошибки и R²
